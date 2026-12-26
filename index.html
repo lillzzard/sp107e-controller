@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SP107E Controller — Hardware-Locked FFE0/FFE1</title>
+  <style>
+    /* =====================================================================
+       SP107E Controller — Dark Slate/Navy Glassmorphic Dashboard (Zero-CDN)
+       Hardware-Locked: Advertised FFB0 | Primary FFE0 | Control FFE1 (W+N)
+       ===================================================================== */
+    :root {
+      --bg-base: #090d14;
+      --bg-card: rgba(17, 24, 39, 0.78);
+      --bg-surface: rgba(26, 35, 52, 0.86);
+      --bg-surface-hover: rgba(36, 48, 70, 0.96);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.26);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-rgb: 255, 196, 120;
+      --accent-hex: #ffc478;
+      --glow-opacity: 0.2;
+
+      --indigo: #6366f1;
+      --indigo-hover: #4f46e5;
+      --indigo-bg: rgba(99, 102, 241, 0.16);
+      --indigo-border: rgba(99, 102, 241, 0.42);
+
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.15);
+      --emerald-border: rgba(16, 185, 129, 0.38);
+
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.15);
+      --rose-border: rgba(244, 63, 94, 0.38);
+
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.4);
+
+      --cyan: #06b6d4;
+      --cyan-bg: rgba(6, 182, 212, 0.16);
+      --cyan-border: rgba(6, 182, 212, 0.42);
+
+      --radius-sm: 9px;
+      --radius-md: 13px;
+      --radius-lg: 18px;
+      --radius-pill: 9999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient glow reflecting live LED RGB color */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -140px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1200px, 150vw);
+      height: 520px;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(var(--accent-rgb), var(--glow-opacity)) 0%,
+        rgba(var(--accent-rgb), calc(var(--glow-opacity) * 0.25)) 42%,
+        transparent 72%
+      );
+      pointer-events: none;
+      z-index: 0;
+      transition: background 0.45s ease, opacity 0.45s ease;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        padding: 20px 24px 44px;
+        gap: 18px;
+      }
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .text-muted { color: var(--text-muted); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-sm { font-size: 0.85rem; }
+    .text-xs { font-size: 0.74rem; }
+    .fw-600 { font-weight: 600; }
+    .fw-700 { font-weight: 700; }
+    .hidden { display: none !important; }
+
+    /* Glass Cards */
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+    }
+
+    @media (min-width: 768px) {
+      .card { padding: 18px 20px; }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card-title svg {
+      width: 18px;
+      height: 18px;
+      color: var(--accent-hex);
+      flex-shrink: 0;
+    }
+
+    /* Buttons (touch-friendly min-height for mobile Bluefy) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+      border-color: rgba(148, 163, 184, 0.42);
+    }
+
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .btn-sm { min-height: 32px; padding: 5px 10px; font-size: 0.77rem; border-radius: 8px; }
+    .btn-primary { background: var(--indigo); border-color: #818cf8; color: #fff; font-weight: 600; }
+    .btn-primary:hover:not(:disabled) { background: var(--indigo-hover); border-color: #a5b4fc; }
+    .btn-emerald { background: var(--emerald-bg); border-color: var(--emerald-border); color: #34d399; font-weight: 600; }
+    .btn-emerald:hover:not(:disabled) { background: rgba(16, 185, 129, 0.25); }
+    .btn-rose { background: var(--rose-bg); border-color: var(--rose-border); color: #fb7185; font-weight: 600; }
+    .btn-rose:hover:not(:disabled) { background: rgba(244, 63, 94, 0.25); }
+    .btn-amber { background: var(--amber-bg); border-color: var(--amber-border); color: #fbbf24; font-weight: 600; }
+    .btn-amber:hover:not(:disabled) { background: rgba(245, 158, 11, 0.25); }
+    .btn-active { background: var(--indigo-bg); border-color: var(--indigo-border); color: #c7d2fe; }
+
+    /* Header Bar */
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      background: rgba(15, 22, 36, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--rose);
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.65), 0 0 0 3px rgba(244, 63, 94, 0.18);
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .status-dot.connected {
+      background: var(--emerald);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.85), 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .status-dot.connecting, .status-dot.demo {
+      background: var(--amber);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.85), 0 0 0 3px rgba(245, 158, 11, 0.22);
+    }
+
+    .brand-title { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+    .brand-sub { font-size: 0.74rem; color: var(--text-secondary); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .clock-pill {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px;
+      background: rgba(9, 13, 20, 0.7); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill); cursor: pointer;
+    }
+    .clock-time { font-family: var(--font-mono); font-size: 0.92rem; font-weight: 700; color: var(--text-primary); }
+    .clock-fmt { font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--bg-surface); color: var(--accent-hex); }
+
+    /* Info Banner */
+    .banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 11px 16px; border-radius: var(--radius-md);
+      background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3);
+      font-size: 0.82rem; color: #dbeafe;
+    }
+    .banner.warn { background: var(--amber-bg); border-color: var(--amber-border); color: #fde68a; }
+    .banner-text { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 240px; }
+    .banner-text svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; color: var(--accent-hex); }
+
+    /* Main Responsive Two-Column Grid */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (min-width: 980px) {
+      .dashboard-grid {
+        grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.96fr);
+        gap: 18px;
+      }
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    @media (min-width: 768px) { .stack { gap: 18px; } }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+      border-radius: var(--radius-pill); font-size: 0.72rem; font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge-emerald { background: var(--emerald-bg); border-color: var(--emerald-border); color: #34d399; }
+    .badge-rose { background: var(--rose-bg); border-color: var(--rose-border); color: #fb7185; }
+    .badge-amber { background: var(--amber-bg); border-color: var(--amber-border); color: #fbbf24; }
+    .badge-indigo { background: var(--indigo-bg); border-color: var(--indigo-border); color: #a5b4fc; }
+    .badge-slate { background: rgba(51, 65, 85, 0.45); border-color: var(--border-strong); color: var(--text-secondary); }
+
+    /* Next Upcoming Schedule Banner */
+    .next-timer-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 16px; border-radius: var(--radius-md);
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(255, 196, 120, 0.08));
+      border: 1px solid rgba(99, 102, 241, 0.36);
+      margin-bottom: 14px;
+    }
+    .next-timer-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent-hex); font-weight: 700; }
+    .next-timer-title { font-size: 0.96rem; font-weight: 600; margin-top: 2px; }
+    .next-timer-countdown {
+      font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: #fff;
+      background: rgba(9, 13, 20, 0.65); padding: 6px 12px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+    }
+
+    /* Timer Cards */
+    .timer-list { display: flex; flex-direction: column; gap: 10px; }
+    .timer-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+    .timer-card.disabled { opacity: 0.68; }
+    .timer-card:hover { border-color: var(--border-strong); }
+    .timer-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .timer-time-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .timer-time { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; line-height: 1; }
+    .timer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-secondary); }
+    .color-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); display: inline-block; flex-shrink: 0; }
+    .timer-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; }
+    .day-pills-mini { display: flex; gap: 4px; flex-wrap: wrap; }
+    .day-mini { font-size: 0.68rem; font-weight: 600; padding: 2px 6px; border-radius: 5px; background: rgba(9, 13, 20, 0.7); color: var(--text-muted); border: 1px solid var(--border); }
+    .day-mini.active { background: var(--indigo-bg); color: #c7d2fe; border-color: var(--indigo-border); }
+
+    /* Toggle Switch */
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-track { position: absolute; cursor: pointer; inset: 0; background: #263348; border: 1px solid var(--border-strong); border-radius: 999px; transition: 0.2s; }
+    .slider-track::before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #cbd5e1; border-radius: 50%; transition: 0.2s; }
+    .switch input:checked + .slider-track { background: var(--emerald); border-color: var(--emerald); }
+    .switch input:checked + .slider-track::before { transform: translateX(20px); background: #fff; }
+
+    /* Forms & Inputs */
+    .field-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 560px) {
+      .field-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+      .field-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+      .field-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    }
+    .field label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+    .input, .select {
+      width: 100%; min-height: 36px; padding: 7px 11px;
+      background: rgba(9, 13, 20, 0.78); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); color: var(--text-primary);
+      font-family: inherit; font-size: 0.85rem; outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--indigo); }
+    input[type="color"] { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: rgba(9, 13, 20, 0.8); cursor: pointer; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; background: rgba(9, 13, 20, 0.85); border: 1px solid var(--border-strong); outline: none; cursor: pointer; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--text-primary); border: 2px solid var(--indigo); cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
+    input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--text-primary); border: 2px solid var(--indigo); cursor: pointer; }
+
+    .inline-form { background: rgba(9, 13, 20, 0.8); border: 1px solid var(--indigo-border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 14px; display: none; flex-direction: column; gap: 12px; }
+    .inline-form.open { display: flex; }
+
+    .day-selector { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      min-height: 32px; padding: 5px 10px; border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong); background: var(--bg-surface);
+      color: var(--text-secondary); font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    }
+    .chip-btn:hover { background: var(--bg-surface-hover); }
+    .chip-btn.selected { background: var(--indigo); border-color: #818cf8; color: #fff; }
+
+    /* Visual 20-Pixel Glowing LED Strip */
+    .led-strip-wrap {
+      background: rgba(9, 13, 20, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 14px 12px;
+      margin-bottom: 14px;
+    }
+    .led-strip { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; align-items: center; }
+    @media (max-width: 460px) { .led-strip { grid-template-columns: repeat(10, 1fr); gap: 6px; } }
+    .led-node { height: 16px; border-radius: 5px; background: #1e293b; transition: background 0.25s ease, box-shadow 0.25s ease; }
+
+    @keyframes ledShimmer {
+      0% { filter: brightness(0.9) hue-rotate(0deg); }
+      50% { filter: brightness(1.22) hue-rotate(180deg); }
+      100% { filter: brightness(0.9) hue-rotate(360deg); }
+    }
+    .led-strip.shimmer .led-node {
+      animation: ledShimmer 3.2s linear infinite;
+    }
+
+    .power-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+    @media (min-width: 480px) { .power-row { grid-template-columns: repeat(4, 1fr); } }
+
+    .swatches { display: flex; flex-wrap: wrap; gap: 9px; margin: 10px 0 12px; }
+    .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.22); cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease; }
+    .swatch:hover { transform: scale(1.12); border-color: #fff; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .slider-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+
+    .mode-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+    /* Sleep Timer */
+    .sleep-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .progress-track { width: 100%; height: 8px; background: rgba(9, 13, 20, 0.85); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin: 10px 0 0; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--indigo), var(--accent-hex)); transition: width 0.4s linear; }
+
+    /* Latest RX Frame Byte Pill Strip */
+    .rx-frame-box {
+      background: rgba(9, 13, 20, 0.9);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .rx-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .rx-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 8px; border-radius: 7px;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-primary);
+      transition: all 0.25s ease;
+    }
+    .rx-pill .idx { color: var(--text-muted); font-size: 0.68rem; }
+    .rx-pill.changed {
+      background: var(--cyan-bg);
+      border-color: var(--cyan-border);
+      color: #67e8f9;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.28);
+    }
+
+    /* Hex Console */
+    .hex-console {
+      font-family: var(--font-mono); font-size: 0.74rem; background: #06090f;
+      border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      padding: 10px; max-height: 270px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .hex-tx { color: #60a5fa; }
+    .hex-rx { color: #34d399; }
+    .hex-info { color: #94a3b8; }
+    .hex-warn { color: #fbbf24; }
+    .hex-err { color: #fb7185; }
+    .hex-sim { color: #c084fc; }
+
+    /* Collapsible Drawer */
+    details.advanced-drawer {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+    }
+    details.advanced-drawer summary {
+      list-style: none; cursor: pointer; padding: 15px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 600; font-size: 0.95rem; user-select: none;
+    }
+    details.advanced-drawer summary::-webkit-details-marker { display: none; }
+    details.advanced-drawer summary:hover { background: rgba(255, 255, 255, 0.025); }
+    .drawer-body { padding: 16px 18px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
+    .chevron { transition: transform 0.2s ease; }
+    details[open] .chevron { transform: rotate(180deg); }
+
+    .tip-box {
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      background: rgba(255, 196, 120, 0.08); border: 1px solid rgba(255, 196, 120, 0.28);
+      font-size: 0.78rem; color: #fde68a;
+    }
+
+    /* Toasts */
+    .toast-container { position: fixed; bottom: 18px; right: 18px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 36px)); }
+    .toast {
+      background: #1e293b; color: var(--text-primary); border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--indigo); padding: 10px 14px; border-radius: var(--radius-sm);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); font-size: 0.82rem;
+    }
+    .toast.success { border-left-color: var(--emerald); }
+    .toast.error { border-left-color: var(--rose); }
+    .toast.warn { border-left-color: var(--amber); }
+
+    .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .empty-state { text-align: center; padding: 26px 16px; color: var(--text-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); font-size: 0.86rem; }
+    .inline-confirm { display: inline-flex; align-items: center; gap: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 1. HEADER BAR ==================== -->
+    <header class="header-bar">
+      <div class="brand">
+        <span id="headerStatusDot" class="status-dot" title="BLE Connection Status"></span>
+        <div>
+          <div class="brand-title">SP107E Controller</div>
+          <div class="brand-sub">
+            <span id="connStatusText">Disconnected</span>
+            <span>•</span>
+            <span id="connRouteText" class="mono">FFE0 → FFE1 • Write + Notify</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="clockPill" class="clock-pill" type="button" title="Toggle 12H / 24H clock">
+          <span id="liveClock" class="clock-time">00:00:00</span>
+          <span id="clockFmtBadge" class="clock-fmt">24H</span>
+        </button>
+
+        <button id="keepAwakeBtn" class="btn btn-sm" type="button" title="Prevent screen sleep while timers run">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="keepAwakeLabel">Keep Awake</span>
+        </button>
+
+        <button id="demoModeBtn" class="btn btn-sm" type="button" title="Test timers and LED preview offline">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="demoModeLabel">Demo Mode</span>
+        </button>
+
+        <button id="cancelConnectBtn" class="btn btn-amber btn-sm hidden" type="button">Cancel</button>
+
+        <button id="connectBtn" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+          <span id="connectBtnLabel">Connect</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 2. INFO & COMPATIBILITY BANNER ==================== -->
+    <div id="infoBanner" class="banner">
+      <div class="banner-text">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <div id="infoBannerMsg">
+          The SP107E does not store schedules internally. Keep this tab open and connected (in Chrome/Edge on laptop or Bluefy on iPhone) so timers fire reliably.
+        </div>
+      </div>
+      <div class="toolbar-row">
+        <button id="downloadAppBtn" class="btn btn-sm" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download App (.html)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 3. MAIN TWO-COLUMN DASHBOARD ==================== -->
+    <main class="dashboard-grid">
+      <!-- LEFT PRIMARY PANEL: SCHEDULED TIMERS -->
+      <section class="stack">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              Scheduled Timers
+            </h2>
+            <div class="toolbar-row">
+              <button id="alertsBtn" class="btn btn-sm" type="button" title="Toggle gentle chime & browser notifications">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span id="alertsBtnLabel">Alerts: Off</span>
+              </button>
+              <button id="exportJsonBtn" class="btn btn-sm" type="button">Export JSON</button>
+              <button id="importJsonBtn" class="btn btn-sm" type="button">Import JSON</button>
+              <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+              <button id="addTimerBtn" class="btn btn-primary btn-sm" type="button">+ Add Timer</button>
+            </div>
+          </div>
+
+          <!-- Next Upcoming Schedule Countdown Banner -->
+          <div class="next-timer-banner">
+            <div>
+              <div class="next-timer-label">Next Upcoming Schedule</div>
+              <div id="nextTimerSummary" class="next-timer-title">No active schedules</div>
+            </div>
+            <div id="nextTimerCountdown" class="next-timer-countdown">--:--:--</div>
+          </div>
+
+          <!-- Inline Add / Edit Timer Form -->
+          <form id="timerForm" class="inline-form" autocomplete="off">
+            <div class="card-header" style="margin-bottom:2px;">
+              <strong id="timerFormTitle">New Timer</strong>
+              <button id="cancelTimerFormBtn" class="btn btn-sm" type="button">Cancel</button>
+            </div>
+
+            <div class="field-grid cols-2">
+              <div class="field">
+                <label for="tLabel">Label</label>
+                <input id="tLabel" class="input" type="text" placeholder="e.g. Morning ON" required />
+              </div>
+              <div class="field">
+                <label for="tTime">Time (HH:MM)</label>
+                <input id="tTime" class="input mono" type="time" required value="08:00" />
+              </div>
+            </div>
+
+            <div class="field-grid cols-2">
+              <div class="field">
+                <label for="tAction">Action</label>
+                <select id="tAction" class="select">
+                  <option value="on">Turn ON</option>
+                  <option value="off">Turn OFF</option>
+                  <option value="toggle">Toggle</option>
+                  <option value="color">Set Color</option>
+                  <option value="mode">Set Mode</option>
+                </select>
+              </div>
+              <div class="field" id="tColorWrap">
+                <label for="tColorHex">Color</label>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <input id="tColor" type="color" value="#ffc478" />
+                  <input id="tColorHex" class="input mono" type="text" value="#FFC478" maxlength="7" />
+                </div>
+              </div>
+              <div class="field hidden" id="tModeWrap">
+                <label for="tModeNum">Mode Number (1–180)</label>
+                <input id="tModeNum" class="input mono" type="number" min="1" max="180" value="1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Repeat Days</label>
+              <div class="day-selector" id="tDayPills" style="margin-bottom:8px;"></div>
+              <div class="toolbar-row">
+                <button type="button" class="btn btn-sm" data-day-preset="daily">Every Day</button>
+                <button type="button" class="btn btn-sm" data-day-preset="weekdays">Weekdays</button>
+                <button type="button" class="btn btn-sm" data-day-preset="weekends">Weekends</button>
+              </div>
+            </div>
+
+            <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--text-secondary); cursor:pointer;">
+              <input id="tSendTwice" type="checkbox" checked />
+              Send 2x override for reliability
+            </label>
+
+            <div class="toolbar-row" style="justify-content:flex-end;">
+              <button id="cancelTimerFormBtn2" class="btn" type="button">Cancel</button>
+              <button class="btn btn-primary" type="submit">Save Timer</button>
+            </div>
+          </form>
+
+          <!-- Timers List -->
+          <div id="timerList" class="timer-list"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: LIVE LED CONTROL & QUICK SLEEP TIMER -->
+      <section class="stack">
+        <!-- Live LED Control -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+              Live LED Control
+            </h2>
+            <button id="trackedBadge" class="badge badge-amber" type="button" style="cursor:pointer;" title="Local estimate when disconnected. Click to toggle manually.">
+              Tracked: OFF
+            </button>
+          </div>
+
+          <!-- 20-Pixel Glowing LED Strip Preview -->
+          <div class="led-strip-wrap">
+            <div id="ledStrip" class="led-strip"></div>
+          </div>
+
+          <!-- Power Action Buttons -->
+          <div class="power-row">
+            <button id="btnOn" class="btn btn-emerald" type="button">ON</button>
+            <button id="btnOff" class="btn btn-rose" type="button">OFF</button>
+            <button id="btnToggle" class="btn" type="button">Toggle</button>
+            <button id="btnSync" class="btn" type="button" title="Send Status Query packet">Sync</button>
+          </div>
+
+          <!-- Color Picker & Hex Readout -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input id="colorPicker" type="color" value="#ffc478" />
+              <input id="colorHexInput" class="input mono" type="text" value="#FFC478" maxlength="7" style="width:96px;" />
+            </div>
+            <button id="applyColorBtn" class="btn btn-primary btn-sm" type="button">Apply Color</button>
+          </div>
+
+          <!-- 8 Preset Color Swatches -->
+          <div class="swatches" id="colorSwatches"></div>
+
+          <!-- RGB Sliders -->
+          <div class="slider-row">
+            <div class="slider-header"><span style="color:#fb7185;">Red</span><span id="valR" class="mono">255</span></div>
+            <input id="sliderR" type="range" min="0" max="255" value="255" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-header"><span style="color:#34d399;">Green</span><span id="valG" class="mono">196</span></div>
+            <input id="sliderG" type="range" min="0" max="255" value="196" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-header"><span style="color:#60a5fa;">Blue</span><span id="valB" class="mono">120</span></div>
+            <input id="sliderB" type="range" min="0" max="255" value="120" />
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+
+          <!-- Brightness & Speed -->
+          <div class="slider-row">
+            <div class="slider-header"><span>Brightness</span><span id="valBrightness" class="mono">80% (204)</span></div>
+            <input id="sliderBrightness" type="range" min="0" max="255" value="204" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-header"><span>Speed</span><span id="valSpeed" class="mono">128</span></div>
+            <input id="sliderSpeed" type="range" min="0" max="255" value="128" />
+          </div>
+
+          <!-- Effect Mode Controls -->
+          <div class="field" style="margin-top:8px;">
+            <label for="effectModeInput">Effect Mode</label>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button id="modePrevBtn" class="btn btn-sm" type="button">Prev</button>
+              <input id="effectModeInput" class="input mono" type="number" min="1" max="180" value="1" style="width:76px; text-align:center;" />
+              <button id="modeNextBtn" class="btn btn-sm" type="button">Next</button>
+              <button id="applyModeBtn" class="btn btn-sm btn-primary" type="button">Set Mode</button>
+            </div>
+            <div class="mode-pills">
+              <button class="chip-btn" type="button" data-quick-mode="rainbow">Rainbow</button>
+              <button class="chip-btn" type="button" data-quick-mode="1">Mode 1</button>
+              <button class="chip-btn" type="button" data-quick-mode="2">Mode 2</button>
+              <button class="chip-btn" type="button" data-quick-mode="3">Mode 3</button>
+              <button class="chip-btn" type="button" data-quick-mode="4">Mode 4</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Sleep Timer -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              Quick Sleep Timer
+            </h2>
+            <span id="sleepBadge" class="badge badge-slate">Idle</span>
+          </div>
+
+          <div class="sleep-chips" id="sleepChips">
+            <button class="chip-btn" type="button" data-mins="15">15m</button>
+            <button class="chip-btn selected" type="button" data-mins="30">30m</button>
+            <button class="chip-btn" type="button" data-mins="60">1h</button>
+            <button class="chip-btn" type="button" data-mins="120">2h</button>
+          </div>
+
+          <div class="field-grid cols-2" style="margin-bottom:10px;">
+            <div class="field">
+              <label for="sleepCustomMins">Custom (minutes)</label>
+              <input id="sleepCustomMins" class="input mono" type="number" min="1" max="1440" value="30" />
+            </div>
+            <div class="field">
+              <label for="sleepAction">Action when done</label>
+              <select id="sleepAction" class="select">
+                <option value="off">Turn OFF</option>
+                <option value="on">Turn ON</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <span id="sleepCountdown" class="mono" style="font-size:1.5rem; font-weight:700;">00:00</span>
+            <div class="toolbar-row">
+              <button id="sleepStartBtn" class="btn btn-primary btn-sm" type="button">Start</button>
+              <button id="sleepCancelBtn" class="btn btn-rose btn-sm hidden" type="button">Cancel</button>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="sleepProgress" class="progress-fill"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 4. BOTTOM COLLAPSIBLE ADVANCED DRAWER ==================== -->
+    <details class="advanced-drawer" id="advancedDrawer">
+      <summary>
+        <span style="display:flex; align-items:center; gap:8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          Advanced BLE / Protocol Settings & Hex Console
+        </span>
+        <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      <div class="drawer-body">
+        <!-- Connection & Write Settings -->
+        <div class="field-grid cols-3">
+          <div class="field">
+            <label for="cfgWriteMode">Write Mode</label>
+            <select id="cfgWriteMode" class="select">
+              <option value="auto">Auto: With Response (Recommended for FFE1)</option>
+              <option value="with">Force writeValueWithResponse</option>
+              <option value="legacy">Force legacy writeValue</option>
+              <option value="without">Force writeValueWithoutResponse</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cfgRgbOrder">RGB Channel Order</label>
+            <select id="cfgRgbOrder" class="select">
+              <option value="RGB">RGB</option>
+              <option value="GRB">GRB</option>
+              <option value="BRG">BRG</option>
+              <option value="BGR">BGR</option>
+              <option value="RBG">RBG</option>
+              <option value="GBR">GBR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cfgDelayMs">Inter-packet Delay (ms)</label>
+            <input id="cfgDelayMs" class="input mono" type="number" min="20" max="1000" step="10" value="80" />
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:center; font-size:0.83rem;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input id="cfgSendTwiceGlobal" type="checkbox" />
+            Send 2x (global)
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input id="cfgAutoReconnect" type="checkbox" checked />
+            Auto-Reconnect (exponential backoff)
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input id="cfgFilterSp107e" type="checkbox" />
+            Filter picker to SP107E/FFB0
+          </label>
+        </div>
+
+        <div class="toolbar-row">
+          <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="button">Save Settings</button>
+          <button id="reconnectBtn" class="btn btn-sm" type="button">Reconnect</button>
+          <button id="fallbackScanBtn" class="btn btn-amber btn-sm" type="button">Run Full Fallback Scan</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border);" />
+
+        <!-- Protocol Preset & Editable Hex Map -->
+        <div class="field-grid cols-2" style="align-items:end;">
+          <div class="field">
+            <label for="cfgPreset">Protocol Preset</label>
+            <select id="cfgPreset" class="select">
+              <option value="sp107e">SP107E 4-Byte (LED Chord)</option>
+              <option value="sp110e">SP110E Alt 4-Byte</option>
+              <option value="sp105e">SP105E / Clone 6-Byte (38..83)</option>
+            </select>
+          </div>
+          <div class="toolbar-row">
+            <button id="resetPresetBtn" class="btn btn-sm" type="button">Reset Preset Hex</button>
+          </div>
+        </div>
+
+        <div class="field-grid cols-4">
+          <div class="field"><label for="hexOn">ON</label><input id="hexOn" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexOff">OFF</label><input id="hexOff" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexColor">Color ({R} {G} {B})</label><input id="hexColor" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexBrightness">Brightness ({VAL})</label><input id="hexBrightness" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexSpeed">Speed ({VAL})</label><input id="hexSpeed" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexMode">Mode ({VAL})</label><input id="hexMode" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexQuery">Status Query</label><input id="hexQuery" class="input mono" type="text" /></div>
+          <div class="field"><label for="hexCheck">Check Device</label><input id="hexCheck" class="input mono" type="text" /></div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border);" />
+
+        <!-- Quick One-Click Command Tester & Custom Hex Sender -->
+        <div class="field">
+          <label>Quick One-Click Command Tester</label>
+          <div class="toolbar-row" style="margin-bottom:8px;">
+            <button class="btn btn-emerald btn-sm" type="button" data-raw="00 00 00 AA">00 00 00 AA</button>
+            <button class="btn btn-rose btn-sm" type="button" data-raw="00 00 00 BB">00 00 00 BB</button>
+            <button class="btn btn-rose btn-sm" type="button" data-raw="00 00 00 AB">00 00 00 AB</button>
+            <button class="btn btn-sm" type="button" data-raw="00 00 00 02">00 00 00 02 (Info)</button>
+            <button class="btn btn-sm" type="button" data-raw="38 00 00 00 AA 83">38 00 00 00 AA 83</button>
+            <button class="btn btn-sm" type="button" data-raw="38 00 00 00 AB 83">38 00 00 00 AB 83</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="rawHexInput" class="input mono" type="text" value="00 00 00 AA" placeholder="e.g. 00 00 00 AA" style="flex:1; min-width:170px;" />
+            <button id="sendRawHexBtn" class="btn btn-primary btn-sm" type="button">Send Hex</button>
+          </div>
+        </div>
+
+        <!-- Latest RX Frame Byte Diff Highlighter -->
+        <div class="rx-frame-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span class="text-sm fw-600">Latest RX Frame <span class="text-xs text-muted">(changed bytes highlighted in cyan)</span></span>
+            <span id="rxMeta" class="mono text-xs text-muted">Waiting for notification...</span>
+          </div>
+          <div id="rxPills" class="rx-pills">
+            <span class="rx-pill"><span class="idx">[--]</span> No RX frame yet</span>
+          </div>
+        </div>
+
+        <!-- Scrolling TX / RX Hex Console -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="text-sm fw-600">TX / RX Hex Console</span>
+            <div class="toolbar-row">
+              <button id="copyLogBtn" class="btn btn-sm" type="button">Copy Log</button>
+              <button id="clearLogBtn" class="btn btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div id="hexConsole" class="hex-console"></div>
+        </div>
+
+        <!-- Concise Troubleshooting Strip -->
+        <div class="tip-box">
+          <strong>Quick Troubleshooting:</strong> Close <strong>LED Chord</strong> on your phone before connecting (the SP107E allows only one active BLE link). Avoid OS-level Bluetooth pairing in Windows Settings—pair directly inside Chrome/Edge or iPhone Bluefy. Always host/open <code>index.html</code> over <code>https://</code> or <code>http://localhost:8000</code> (never <code>file://</code>).
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         1. HARDWARE-LOCKED CONSTANTS & PROTOCOL PRESETS
+         ===================================================================== */
+      const SVC_FFE0 = "0000ffe0-0000-1000-8000-00805f9b34fb"; // Connected primary service
+      const CHR_FFE1 = "0000ffe1-0000-1000-8000-00805f9b34fb"; // Control characteristic (Write, Notify)
+      const SVC_FFB0 = "0000ffb0-0000-1000-8000-00805f9b34fb"; // Advertised ONLY service
+
+      const STORAGE_KEY = "sp107e_locked_ffe0_v1";
+      const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
+
+      const PRESETS = {
+        sp107e: {
+          label: "SP107E 4-Byte (LED Chord)",
+          on: "00 00 00 AA",
+          off: "00 00 00 BB",
+          color: "{R} {G} {B} 0C",
+          brightness: "{VAL} 00 00 0A",
+          speed: "{VAL} 00 00 09",
+          mode: "{VAL} 00 00 06",
+          query: "00 00 00 02",
+          check: "00 00 00 01",
+          rainbow: "00 00 00 07"
+        },
+        sp110e: {
+          label: "SP110E Alt 4-Byte",
+          on: "00 00 00 AA",
+          off: "00 00 00 AB",
+          color: "{R} {G} {B} 1E",
+          brightness: "{VAL} 00 00 2A",
+          speed: "{VAL} 00 00 03",
+          mode: "{VAL} 00 00 06",
+          query: "00 00 00 10",
+          check: "00 00 00 01",
+          rainbow: "00 00 00 2C"
+        },
+        sp105e: {
+          label: "SP105E / Clone 6-Byte (38..83)",
+          on: "38 00 00 00 AA 83",
+          off: "38 00 00 00 AB 83",
+          color: "38 {R} {G} {B} 1E 83",
+          brightness: "38 {VAL} 00 00 2A 83",
+          speed: "38 {VAL} 00 00 03 83",
+          mode: "38 {VAL} 00 00 2C 83",
+          query: "38 00 00 00 10 83",
+          check: "38 00 00 00 2F 83",
+          rainbow: "38 00 00 00 2C 83"
+        }
+      };
+
+      const COLOR_SWATCHES = [
+        { name: "Warm Amber", hex: "#FFC478" },
+        { name: "Cool White", hex: "#E2EFFF" },
+        { name: "Orange", hex: "#FF8C1A" },
+        { name: "Cyan", hex: "#06B6D4" },
+        { name: "Purple", hex: "#A855F7" },
+        { name: "Coral Red", hex: "#FB7185" },
+        { name: "Green", hex: "#22C55E" },
+        { name: "Royal Blue", hex: "#3B82F6" }
+      ];
+
+      function starterTimers() {
+        return [
+          {
+            id: "starter-0100-off",
+            label: "Late Night OFF",
+            time: "01:00",
+            action: "off",
+            color: "#FFC478",
+            mode: 1,
+            days: [0, 1, 2, 3, 4, 5, 6],
+            sendTwice: false,
+            enabled: false,
+            lastFiredKey: ""
+          },
+          {
+            id: "starter-0800-on",
+            label: "Morning ON",
+            time: "08:00",
+            action: "on",
+            color: "#FFC478",
+            mode: 1,
+            days: [0, 1, 2, 3, 4, 5, 6],
+            sendTwice: false,
+            enabled: false,
+            lastFiredKey: ""
+          }
+        ];
+      }
+
+      const defaultState = {
+        clock24h: true,
+        alertsOn: false,
+        demoMode: false,
+        trackedPower: false,
+        color: "#FFC478",
+        brightness: 204,
+        speed: 128,
+        mode: 1,
+        dynamicActive: false,
+        settings: {
+          writeMode: "auto",
+          rgbOrder: "RGB",
+          delayMs: 80,
+          sendTwiceGlobal: false,
+          autoReconnect: true,
+          filterSp107e: false,
+          preset: "sp107e"
+        },
+        commands: { ...PRESETS.sp107e },
+        timers: starterTimers()
+      };
+
+      /* =====================================================================
+         2. STATE & RUNTIME
+         ===================================================================== */
+      let state = loadState();
+      let bleDevice = null;
+      let bleServer = null;
+      let bleChar = null;
+      let isConnected = false;
+      let isConnecting = false;
+      let manualDisconnect = false;
+      let cancelToken = 0;
+      let reconnectAttempts = 0;
+      let reconnectTimeout = null;
+      let wakeLock = null;
+      let editingTimerId = null;
+      let formDays = [0, 1, 2, 3, 4, 5, 6];
+      let deleteConfirmId = null;
+      let sleepEndAt = null;
+      let sleepTotalMs = 0;
+      let prevRxBytes = null;
+      const writeQueue = [];
+      let queueRunning = false;
+      const consoleBuffer = [];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const p = JSON.parse(raw);
+          return {
+            ...structuredClone(defaultState),
+            ...p,
+            settings: { ...defaultState.settings, ...(p.settings || {}) },
+            commands: { ...PRESETS.sp107e, ...(p.commands || {}) },
+            timers: Array.isArray(p.timers) ? p.timers : starterTimers()
+          };
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+
+      /* =====================================================================
+         3. HELPERS
+         ===================================================================== */
+      const $ = (id) => document.getElementById(id);
+
+      function timestamp() {
+        return new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      function withTimeout(promise, ms, label) {
+        let timer;
+        return Promise.race([
+          promise,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`Timeout (${ms}ms) at ${label}`)), ms);
+          })
+        ]).finally(() => clearTimeout(timer));
+      }
+
+      function hexToRgb(hex) {
+        const c = String(hex || "#FFC478").replace("#", "").trim();
+        if (!/^[0-9a-fA-F]{6}$/.test(c)) return { r: 255, g: 196, b: 120 };
+        return { r: parseInt(c.slice(0, 2), 16), g: parseInt(c.slice(2, 4), 16), b: parseInt(c.slice(4, 6), 16) };
+      }
+
+      function rgbToHex(r, g, b) {
+        return "#" + [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0")).join("").toUpperCase();
+      }
+
+      function remapRgb(r, g, b, order = state.settings.rgbOrder) {
+        const m = { R: r, G: g, B: b };
+        const o = (order || "RGB").toUpperCase();
+        return [m[o[0]] ?? r, m[o[1]] ?? g, m[o[2]] ?? b];
+      }
+
+      function toHexByte(n) {
+        return Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0").toUpperCase();
+      }
+
+      function parseHex(str) {
+        const tokens = String(str || "").trim().split(/[\s,:-]+/).filter(Boolean);
+        return new Uint8Array(tokens.map((t) => {
+          const n = parseInt(t.replace(/^0x/i, ""), 16);
+          return Number.isFinite(n) ? (n & 0xff) : 0;
+        }));
+      }
+
+      function bytesToHex(bytes) {
+        return Array.from(bytes).map((b) => (b & 0xff).toString(16).padStart(2, "0").toUpperCase()).join(" ");
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function formatTimerTime(hhmm) {
+        const [hS, mS] = String(hhmm || "00:00").split(":");
+        const h = parseInt(hS, 10) || 0;
+        const m = parseInt(mS, 10) || 0;
+        if (state.clock24h) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+        return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+      }
+
+      function toast(msg, type = "info") {
+        const el = document.createElement("div");
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        $("toastContainer").appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function logConsole(tag, msg, cls = "hex-info") {
+        const line = `[${timestamp()}] ${tag}: ${msg}`;
+        consoleBuffer.push(line);
+        if (consoleBuffer.length > 350) consoleBuffer.shift();
+        const box = $("hexConsole");
+        const row = document.createElement("div");
+        row.className = cls;
+        row.textContent = line;
+        box.appendChild(row);
+        while (box.children.length > 350) box.firstChild.remove();
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function playChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.36);
+        } catch {}
+      }
+
+      function fireAlert(title, body) {
+        if (!state.alertsOn) return;
+        playChime();
+        if ("Notification" in window && Notification.permission === "granted") {
+          try { new Notification(title, { body }); } catch {}
+        }
+      }
+
+      /* =====================================================================
+         4. HARDWARE-LOCKED BLE ENGINE (Direct FFE0 -> FFE1, Write+Notify)
+         ===================================================================== */
+      async function connectBLE() {
+        if (!navigator.bluetooth) {
+          toast("Web Bluetooth unavailable. Use Chrome/Edge (laptop) or Bluefy (iPhone).", "error");
+          $("advancedDrawer").open = true;
+          return;
+        }
+        manualDisconnect = false;
+        const opt = state.settings.filterSp107e
+          ? {
+              filters: [{ namePrefix: "SP107" }, { services: [SVC_FFB0] }],
+              optionalServices: [SVC_FFE0, SVC_FFB0]
+            }
+          : {
+              acceptAllDevices: true,
+              optionalServices: [SVC_FFE0, SVC_FFB0]
+            };
+
+        try {
+          logConsole("BLE", `Requesting device (${state.settings.filterSp107e ? "filtered SP107/FFB0" : "acceptAllDevices"})...`, "hex-info");
+          bleDevice = await navigator.bluetooth.requestDevice(opt);
+          bleDevice.removeEventListener("gattserverdisconnected", onDisconnected);
+          bleDevice.addEventListener("gattserverdisconnected", onDisconnected);
+          reconnectAttempts = 0;
+          await runLockedConnect();
+        } catch (err) {
+          if (err && err.name !== "NotFoundError") {
+            logConsole("ERR", `${err.name}: ${err.message}`, "hex-err");
+            toast(`BLE Error: ${err.message}`, "error");
+            $("advancedDrawer").open = true;
+          }
+        }
+      }
+
+      async function runLockedConnect() {
+        if (!bleDevice) return;
+        const token = ++cancelToken;
+        isConnecting = true;
+        isConnected = false;
+        bleChar = null;
+        updateConnectionUI();
+
+        try {
+          // Step 1: gatt.connect() with 10s timeout
+          logConsole("STEP 1", `Connecting to "${bleDevice.name || "SP107E"}" (10s timeout)...`, "hex-info");
+          bleServer = await withTimeout(bleDevice.gatt.connect(), 10000, "gatt.connect");
+          if (token !== cancelToken) return;
+
+          // Step 2: 450ms settle delay for Windows WinRT / iOS Bluefy
+          logConsole("STEP 2", "Connected. Waiting 450ms settle delay...", "hex-info");
+          await new Promise((r) => setTimeout(r, 450));
+          if (token !== cancelToken) return;
+
+          // Step 3: Direct getPrimaryService(FFE0) — NO getPrimaryServices() sweep!
+          logConsole("STEP 3", `Opening primary service FFE0 (${SVC_FFE0})...`, "hex-info");
+          const svc = await withTimeout(bleServer.getPrimaryService(SVC_FFE0), 6000, "getPrimaryService(FFE0)");
+          if (token !== cancelToken) return;
+
+          // Step 4: Direct getCharacteristic(FFE1)
+          logConsole("STEP 4", `Opening control characteristic FFE1 (${CHR_FFE1})...`, "hex-info");
+          const ch = await withTimeout(svc.getCharacteristic(CHR_FFE1), 6000, "getCharacteristic(FFE1)");
+          if (token !== cancelToken) return;
+
+          // Step 5: Log property flags
+          const p = ch.properties;
+          logConsole(
+            "STEP 5",
+            `FFE1 properties: read=${!!p.read}, write=${!!p.write}, writeWithoutResponse=${!!p.writeWithoutResponse}, notify=${!!p.notify}, indicate=${!!p.indicate}`,
+            "hex-rx"
+          );
+
+          // Step 6: Attach RX listener FIRST, then non-fatal startNotifications()
+          ch.removeEventListener("characteristicvaluechanged", handleRxNotification);
+          ch.addEventListener("characteristicvaluechanged", handleRxNotification);
+
+          try {
+            logConsole("STEP 6", "Enabling FFE1 notifications (CCCD 0x2902, 3s timeout)...", "hex-info");
+            await withTimeout(ch.startNotifications(), 3000, "startNotifications");
+            logConsole("RX", "Notifications enabled on FFE1.", "hex-rx");
+          } catch (notifyErr) {
+            logConsole("WARN", `startNotifications() warning (TX remains active): ${notifyErr.message}`, "hex-warn");
+          }
+
+          if (token !== cancelToken) return;
+          bleChar = ch;
+          isConnected = true;
+          isConnecting = false;
+          reconnectAttempts = 0;
+          toast("Connected to SP107E (FFE0 → FFE1)", "success");
+        } catch (err) {
+          if (token !== cancelToken) return;
+          isConnecting = false;
+          isConnected = false;
+          bleChar = null;
+          logConsole("ERR", `${err.name || "Error"}: ${err.message}`, "hex-err");
+          toast(`Connect failed: ${err.message}`, "error");
+          $("advancedDrawer").open = true;
+        }
+        updateConnectionUI();
+      }
+
+      async function runFullFallbackScan() {
+        if (!bleServer || !bleServer.connected) {
+          toast("Connect to a device first before running fallback scan.", "warn");
+          return;
+        }
+        logConsole("SCAN", "Manual fallback getPrimaryServices() started...", "hex-warn");
+        try {
+          const services = await withTimeout(bleServer.getPrimaryServices(), 8000, "getPrimaryServices");
+          for (const svc of services) {
+            logConsole("SVC", `${svc.uuid}`, "hex-info");
+            try {
+              const chars = await withTimeout(svc.getCharacteristics(), 4500, `getCharacteristics(${svc.uuid.slice(4, 8)})`);
+              for (const c of chars) {
+                const fl = ["read", "write", "writeWithoutResponse", "notify", "indicate"].filter((k) => c.properties[k]).join(", ");
+                logConsole("CHR", `  ${c.uuid} [${fl}]`, c.properties.write || c.properties.writeWithoutResponse ? "hex-rx" : "hex-info");
+              }
+            } catch (e) {
+              logConsole("WARN", `  Char read failed: ${e.message}`, "hex-warn");
+            }
+          }
+        } catch (err) {
+          logConsole("ERR", `Fallback scan failed: ${err.message}`, "hex-err");
+        }
+      }
+
+      function cancelConnect() {
+        cancelToken++;
+        isConnecting = false;
+        manualDisconnect = true;
+        clearTimeout(reconnectTimeout);
+        if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect();
+        isConnected = false;
+        bleChar = null;
+        updateConnectionUI();
+        logConsole("WARN", "Connection attempt cancelled.", "hex-warn");
+      }
+
+      function disconnectBLE() {
+        cancelToken++;
+        manualDisconnect = true;
+        clearTimeout(reconnectTimeout);
+        if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect();
+        isConnected = false;
+        isConnecting = false;
+        bleChar = null;
+        updateConnectionUI();
+        toast("Disconnected", "info");
+      }
+
+      function onDisconnected() {
+        isConnected = false;
+        isConnecting = false;
+        bleChar = null;
+        updateConnectionUI();
+        logConsole("BLE", "Device disconnected (gattserverdisconnected).", "hex-err");
+
+        if (!manualDisconnect && state.settings.autoReconnect && bleDevice) {
+          const delay = Math.min(30000, 1500 * Math.pow(1.8, reconnectAttempts++));
+          logConsole("BLE", `Auto-reconnect scheduled in ${Math.round(delay / 1000)}s (attempt #${reconnectAttempts})...`, "hex-warn");
+          clearTimeout(reconnectTimeout);
+          reconnectTimeout = setTimeout(() => {
+            if (!manualDisconnect && !isConnected && !isConnecting) runLockedConnect();
+          }, delay);
+        }
+      }
+
+      /* =====================================================================
+         5. RX FRAME INSPECTOR (Byte-by-Byte Pill Strip + Diff Highlighter)
+         ===================================================================== */
+      function handleRxNotification(e) {
+        const dv = e.target.value;
+        const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+        logConsole("RX", `${bytesToHex(bytes)} (${bytes.length} bytes)`, "hex-rx");
+        renderRxFrame(bytes);
+      }
+
+      function renderRxFrame(bytes) {
+        const wrap = $("rxPills");
+        wrap.innerHTML = "";
+        let changedCount = 0;
+
+        for (let i = 0; i < bytes.length; i++) {
+          const val = bytes[i];
+          const changed = prevRxBytes && prevRxBytes.length === bytes.length && prevRxBytes[i] !== val;
+          if (changed) changedCount++;
+          const pill = document.createElement("span");
+          pill.className = `rx-pill${changed ? " changed" : ""}`;
+          pill.innerHTML = `<span class="idx">[${String(i).padStart(2, "0")}]</span> ${val.toString(16).padStart(2, "0").toUpperCase()}`;
+          wrap.appendChild(pill);
+        }
+
+        $("rxMeta").textContent = `${bytes.length} bytes • ${timestamp()}${changedCount ? ` • ${changedCount} changed` : ""}`;
+        prevRxBytes = new Uint8Array(bytes);
+      }
+
+      /* =====================================================================
+         6. FIFO WRITE QUEUE — STRICT WRITE WITH RESPONSE DEFAULT
+         ===================================================================== */
+      function enqueueWrite(bytes, label = "", forceTwice = false) {
+        return new Promise((resolve) => {
+          writeQueue.push({ bytes, label, resolve });
+          if (forceTwice || state.settings.sendTwiceGlobal) {
+            writeQueue.push({ bytes, label: `${label} (2/2)`, resolve: () => {} });
+          }
+          drainWriteQueue();
+        });
+      }
+
+      async function drainWriteQueue() {
+        if (queueRunning || writeQueue.length === 0) return;
+        queueRunning = true;
+        while (writeQueue.length > 0) {
+          const item = writeQueue.shift();
+          try {
+            await performWrite(item.bytes, item.label);
+          } catch (err) {
+            logConsole("ERR", `${item.label || "TX"}: ${err.message}`, "hex-err");
+          }
+          const gap = Math.max(20, parseInt(state.settings.delayMs, 10) || 80);
+          await new Promise((r) => setTimeout(r, gap));
+          item.resolve();
+        }
+        queueRunning = false;
+      }
+
+      async function performWrite(uint8, label) {
+        const hex = bytesToHex(uint8);
+
+        if (state.demoMode) {
+          logConsole("SIM TX", `${hex}${label ? `  (${label})` : ""}`, "hex-sim");
+          // Simulate a realistic 15-byte RX echo on Info query
+          if (hex === "00 00 00 02") {
+            setTimeout(() => {
+              const fake = new Uint8Array([0x00, 0x02, 0x00, 0xFF, 0x00, 0x00, 0xFF, 0xC7, 0xFF, 0x00, 0x00, 0x00, 0x7A, 0xFF, state.trackedPower ? 0x01 : 0x00]);
+              renderRxFrame(fake);
+              logConsole("SIM RX", bytesToHex(fake), "hex-sim");
+            }, 80);
+          }
+          return;
+        }
+
+        if (!isConnected || !bleChar) {
+          logConsole("SKIP", `${hex} (not connected)`, "hex-warn");
+          toast("Not connected. Click Connect or enable Demo Mode.", "warn");
+          return;
+        }
+
+        logConsole("TX", `${hex}${label ? `  (${label})` : ""}`, "hex-tx");
+        const mode = state.settings.writeMode || "auto";
+        const c = bleChar;
+
+        if (mode === "with") {
+          await c.writeValueWithResponse(uint8);
+        } else if (mode === "legacy") {
+          await c.writeValue(uint8);
+        } else if (mode === "without") {
+          await c.writeValueWithoutResponse(uint8);
+        } else {
+          // Auto: strict Write With Response first (matches SP107E FFE1)
+          if (c.properties.write && c.writeValueWithResponse) {
+            await c.writeValueWithResponse(uint8);
+          } else if (c.writeValue) {
+            await c.writeValue(uint8);
+          } else if (c.writeValueWithoutResponse) {
+            await c.writeValueWithoutResponse(uint8);
+          } else {
+            throw new Error("FFE1 characteristic exposes no writable method.");
+          }
+        }
+      }
+
+      async function sendTemplate(tpl, label, vars = {}, forceTwice = false) {
+        let s = String(tpl || "").trim();
+        Object.entries(vars).forEach(([k, v]) => {
+          s = s.replace(new RegExp(k.replace(/[{}]/g, "\\$&"), "gi"), v);
+        });
+        const bytes = parseHex(s);
+        if (bytes.length > 0) await enqueueWrite(bytes, label, forceTwice);
+      }
+
+      /* =====================================================================
+         7. HIGH-LEVEL LED ACTIONS
+         ===================================================================== */
+      async function cmdOn(twice = false) {
+        await sendTemplate(state.commands.on, "ON", {}, twice);
+        state.trackedPower = true;
+        saveState();
+        updateVisuals();
+      }
+
+      async function cmdOff(twice = false) {
+        await sendTemplate(state.commands.off, "OFF", {}, twice);
+        state.trackedPower = false;
+        state.dynamicActive = false;
+        saveState();
+        updateVisuals();
+      }
+
+      async function cmdToggle(twice = false) {
+        if (state.trackedPower) await cmdOff(twice);
+        else await cmdOn(twice);
+      }
+
+      async function cmdSync() {
+        await sendTemplate(state.commands.query, "Status Query");
+      }
+
+      async function cmdColor(hex, twice = false) {
+        const { r, g, b } = hexToRgb(hex);
+        const [c1, c2, c3] = remapRgb(r, g, b);
+        state.color = hex.toUpperCase();
+        state.dynamicActive = false;
+        await sendTemplate(
+          state.commands.color,
+          `Color ${state.color} (${state.settings.rgbOrder})`,
+          { "{R}": toHexByte(c1), "{G}": toHexByte(c2), "{B}": toHexByte(c3) },
+          twice
+        );
+        state.trackedPower = true;
+        saveState();
+        syncControlsFromState();
+        updateVisuals();
+      }
+
+      async function cmdBrightness(val) {
+        state.brightness = Math.max(0, Math.min(255, Math.round(val)));
+        await sendTemplate(state.commands.brightness, `Brightness ${state.brightness}`, { "{VAL}": toHexByte(state.brightness) });
+        saveState();
+        updateVisuals();
+      }
+
+      async function cmdSpeed(val) {
+        state.speed = Math.max(0, Math.min(255, Math.round(val)));
+        await sendTemplate(state.commands.speed, `Speed ${state.speed}`, { "{VAL}": toHexByte(state.speed) });
+        saveState();
+      }
+
+      async function cmdMode(num, twice = false) {
+        const m = Math.max(1, Math.min(180, parseInt(num, 10) || 1));
+        state.mode = m;
+        state.dynamicActive = true;
+        await sendTemplate(state.commands.mode, `Mode ${m}`, { "{VAL}": toHexByte(m) }, twice);
+        state.trackedPower = true;
+        saveState();
+        syncControlsFromState();
+        updateVisuals();
+      }
+
+      async function cmdRainbow(twice = false) {
+        state.dynamicActive = true;
+        await sendTemplate(state.commands.rainbow, "Rainbow", {}, twice);
+        state.trackedPower = true;
+        saveState();
+        updateVisuals();
+      }
+
+      async function executeTimer(t, reason = "Scheduled") {
+        const twice = !!t.sendTwice;
+        logConsole("TIMER", `${reason}: "${t.label}" (${t.action.toUpperCase()})`, "hex-info");
+        toast(`${reason}: ${t.label}`, "success");
+        fireAlert("SP107E Timer", `${t.label} (${t.action.toUpperCase()})`);
+
+        if (t.action === "on") await cmdOn(twice);
+        else if (t.action === "off") await cmdOff(twice);
+        else if (t.action === "toggle") await cmdToggle(twice);
+        else if (t.action === "color") {
+          await cmdOn(twice);
+          await cmdColor(t.color || state.color, twice);
+        } else if (t.action === "mode") {
+          await cmdOn(twice);
+          await cmdMode(t.mode || 1, twice);
+        }
+      }
+
+      /* =====================================================================
+         8. PRECISION 500ms SCHEDULER & SLEEP TIMER
+         ===================================================================== */
+      function getFireKey(now) {
+        const y = now.getFullYear();
+        const mo = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const h = String(now.getHours()).padStart(2, "0");
+        const mi = String(now.getMinutes()).padStart(2, "0");
+        return `${y}-${mo}-${d} ${h}:${mi}`;
+      }
+
+      function nextOccurrence(t, now = new Date()) {
+        if (!t.enabled || !t.time) return null;
+        const [h, m] = t.time.split(":").map((n) => parseInt(n, 10));
+        if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+        const hasDays = Array.isArray(t.days) && t.days.length > 0;
+        for (let offset = 0; offset <= 7; offset++) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, h, m, 0, 0);
+          if (d <= now) continue;
+          if (!hasDays || t.days.includes(d.getDay())) return d;
+        }
+        return null;
+      }
+
+      function tickScheduler() {
+        const now = new Date();
+        $("liveClock").textContent = now.toLocaleTimeString([], {
+          hour12: !state.clock24h, hour: "2-digit", minute: "2-digit", second: "2-digit"
+        });
+        $("clockFmtBadge").textContent = state.clock24h ? "24H" : "12H";
+
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        const day = now.getDay();
+        const key = getFireKey(now);
+        let changed = false;
+
+        for (const t of state.timers) {
+          if (!t.enabled || t.time !== hhmm || t.lastFiredKey === key) continue;
+          if (Array.isArray(t.days) && t.days.length > 0 && !t.days.includes(day)) continue;
+          t.lastFiredKey = key;
+          changed = true;
+          executeTimer(t, "Scheduled");
+        }
+        if (changed) { saveState(); renderTimers(); }
+
+        // Next upcoming banner
+        let soonest = null;
+        let soonestT = null;
+        for (const t of state.timers) {
+          const o = nextOccurrence(t, now);
+          if (o && (!soonest || o < soonest)) { soonest = o; soonestT = t; }
+        }
+        if (!soonest || !soonestT) {
+          $("nextTimerSummary").textContent = "No active schedules";
+          $("nextTimerCountdown").textContent = "--:--:--";
+        } else {
+          const sec = Math.max(0, Math.floor((soonest - now) / 1000));
+          const hh = String(Math.floor(sec / 3600)).padStart(2, "0");
+          const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+          const ss = String(sec % 60).padStart(2, "0");
+          const dayName = soonest.toDateString() === now.toDateString() ? "Today" : DAYS[soonest.getDay()];
+          $("nextTimerSummary").textContent = `${soonestT.label} • ${soonestT.action.toUpperCase()} • ${dayName} ${formatTimerTime(soonestT.time)}`;
+          $("nextTimerCountdown").textContent = `${hh}:${mm}:${ss}`;
+        }
+
+        // Sleep timer (absolute timestamp)
+        if (sleepEndAt) {
+          const rem = sleepEndAt - now.getTime();
+          if (rem <= 0) {
+            const act = $("sleepAction").value;
+            sleepEndAt = null;
+            $("sleepCountdown").textContent = "00:00";
+            $("sleepProgress").style.width = "100%";
+            $("sleepBadge").textContent = "Done";
+            $("sleepBadge").className = "badge badge-emerald";
+            $("sleepStartBtn").classList.remove("hidden");
+            $("sleepCancelBtn").classList.add("hidden");
+            fireAlert("SP107E Sleep Timer", `Executed: ${act.toUpperCase()}`);
+            if (act === "off") cmdOff();
+            else cmdOn();
+          } else {
+            const s = Math.ceil(rem / 1000);
+            $("sleepCountdown").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+            $("sleepProgress").style.width = `${Math.min(100, ((sleepTotalMs - rem) / sleepTotalMs) * 100).toFixed(1)}%`;
+          }
+        }
+      }
+
+      /* =====================================================================
+         9. UI RENDERING
+         ===================================================================== */
+      function updateConnectionUI() {
+        const dot = $("headerStatusDot");
+        const status = $("connStatusText");
+        const route = $("connRouteText");
+        const btn = $("connectBtn");
+        const label = $("connectBtnLabel");
+
+        dot.className = "status-dot";
+        $("cancelConnectBtn").classList.toggle("hidden", !isConnecting);
+
+        if (isConnecting) {
+          dot.classList.add("connecting");
+          status.textContent = "Connecting...";
+          route.textContent = "FFE0 → FFE1";
+          btn.disabled = true;
+          label.textContent = "Connecting...";
+        } else if (isConnected) {
+          dot.classList.add("connected");
+          status.textContent = "Connected";
+          route.textContent = "FFE0 → FFE1 • Write + Notify";
+          btn.disabled = false;
+          btn.className = "btn btn-emerald";
+          label.textContent = "Disconnect";
+        } else if (state.demoMode) {
+          dot.classList.add("demo");
+          status.textContent = "Demo Mode";
+          route.textContent = "Simulated Offline";
+          btn.disabled = false;
+          btn.className = "btn btn-primary";
+          label.textContent = "Connect";
+        } else {
+          status.textContent = "Disconnected";
+          route.textContent = "FFE0 → FFE1 • Write + Notify";
+          btn.disabled = false;
+          btn.className = "btn btn-primary";
+          label.textContent = "Connect";
+        }
+
+        $("demoModeBtn").classList.toggle("btn-active", !!state.demoMode);
+        $("demoModeLabel").textContent = state.demoMode ? "Demo: ON" : "Demo Mode";
+        updateVisuals();
+      }
+
+      function updateVisuals() {
+        const { r, g, b } = hexToRgb(state.color);
+        document.documentElement.style.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
+        document.documentElement.style.setProperty("--accent-hex", state.color);
+        document.documentElement.style.setProperty("--glow-opacity", state.trackedPower ? String(0.1 + (state.brightness / 255) * 0.22) : "0.04");
+
+        const badge = $("trackedBadge");
+        badge.textContent = `Tracked: ${state.trackedPower ? "ON" : "OFF"}`;
+        if (!isConnected && !state.demoMode) {
+          badge.className = "badge badge-amber";
+        } else {
+          badge.className = state.trackedPower ? "badge badge-emerald" : "badge badge-rose";
+        }
+
+        const strip = $("ledStrip");
+        if (strip.children.length === 0) {
+          for (let i = 0; i < 20; i++) {
+            const n = document.createElement("div");
+            n.className = "led-node";
+            strip.appendChild(n);
+          }
+        }
+        strip.classList.toggle("shimmer", state.trackedPower && state.dynamicActive);
+        const op = state.trackedPower ? Math.max(0.2, state.brightness / 255) : 0;
+        Array.from(strip.children).forEach((node, i) => {
+          if (!state.trackedPower) {
+            node.style.background = "#1e293b";
+            node.style.boxShadow = "none";
+          } else {
+            const css = state.dynamicActive
+              ? `hsl(${(i * 18) % 360}, 92%, 62%)`
+              : `rgba(${r}, ${g}, ${b}, ${op.toFixed(2)})`;
+            node.style.background = css;
+            node.style.boxShadow = `0 0 ${Math.round(5 + op * 12)}px ${css}`;
+          }
+        });
+      }
+
+      function syncControlsFromState() {
+        const { r, g, b } = hexToRgb(state.color);
+        $("colorPicker").value = state.color;
+        $("colorHexInput").value = state.color.toUpperCase();
+        $("sliderR").value = r; $("valR").textContent = r;
+        $("sliderG").value = g; $("valG").textContent = g;
+        $("sliderB").value = b; $("valB").textContent = b;
+        $("sliderBrightness").value = state.brightness;
+        $("valBrightness").textContent = `${Math.round((state.brightness / 255) * 100)}% (${state.brightness})`;
+        $("sliderSpeed").value = state.speed;
+        $("valSpeed").textContent = state.speed;
+        $("effectModeInput").value = state.mode;
+        $("alertsBtnLabel").textContent = `Alerts: ${state.alertsOn ? "On" : "Off"}`;
+        $("alertsBtn").classList.toggle("btn-active", state.alertsOn);
+      }
+
+      function renderSwatches() {
+        const wrap = $("colorSwatches");
+        wrap.innerHTML = "";
+        COLOR_SWATCHES.forEach((sw) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "swatch";
+          b.style.background = sw.hex;
+          b.title = sw.name;
+          b.addEventListener("click", () => cmdColor(sw.hex));
+          wrap.appendChild(b);
+        });
+      }
+
+      function renderTimers() {
+        const list = $("timerList");
+        list.innerHTML = "";
+        if (state.timers.length === 0) {
+          list.innerHTML = `<div class="empty-state">No timers configured. Click <strong>+ Add Timer</strong> to create your first schedule.</div>`;
+          return;
+        }
+        [...state.timers].sort((a, b) => a.time.localeCompare(b.time)).forEach((t) => {
+          const card = document.createElement("div");
+          card.className = `timer-card ${t.enabled ? "" : "disabled"}`;
+          const actBadge = t.action === "on" ? `<span class="badge badge-emerald">ON</span>`
+            : t.action === "off" ? `<span class="badge badge-rose">OFF</span>`
+            : t.action === "toggle" ? `<span class="badge badge-amber">Toggle</span>`
+            : t.action === "mode" ? `<span class="badge badge-indigo">Mode ${t.mode || 1}</span>`
+            : `<span class="badge badge-indigo">Color</span>`;
+          const dot = t.action === "color" ? `<span class="color-dot" style="background:${t.color};"></span>` : "";
+          const daysHtml = DAY_ORDER.map((d) => `<span class="day-mini ${t.days?.includes(d) ? "active" : ""}">${DAYS[d].slice(0, 2)}</span>`).join("");
+          const delHtml = deleteConfirmId === t.id
+            ? `<span class="inline-confirm"><button class="btn btn-rose btn-sm" type="button" data-confirm-del="${t.id}">Confirm</button><button class="btn btn-sm" type="button" data-cancel-del="${t.id}">No</button></span>`
+            : `<button class="btn btn-sm" type="button" data-del="${t.id}">Delete</button>`;
+
+          card.innerHTML = `
+            <div class="timer-top">
+              <div>
+                <div class="timer-time-group"><span class="timer-time">${formatTimerTime(t.time)}</span>${actBadge}${dot}</div>
+                <div class="timer-meta" style="margin-top:4px;"><strong style="color:var(--text-primary);">${escapeHtml(t.label)}</strong>${t.sendTwice ? `<span>• 2x send</span>` : ""}</div>
+              </div>
+              <label class="switch"><input type="checkbox" ${t.enabled ? "checked" : ""} data-toggle="${t.id}" /><span class="slider-track"></span></label>
+            </div>
+            <div class="timer-actions">
+              <div class="day-pills-mini">${daysHtml}</div>
+              <div class="toolbar-row">
+                <button class="btn btn-sm" type="button" data-test="${t.id}">Test Now</button>
+                <button class="btn btn-sm" type="button" data-edit="${t.id}">Edit</button>
+                ${delHtml}
+              </div>
+            </div>`;
+          list.appendChild(card);
+        });
+
+        list.querySelectorAll("[data-toggle]").forEach((el) => el.addEventListener("change", (e) => {
+          const t = state.timers.find((x) => x.id === e.target.dataset.toggle);
+          if (t) { t.enabled = e.target.checked; saveState(); renderTimers(); }
+        }));
+        list.querySelectorAll("[data-test]").forEach((el) => el.addEventListener("click", () => {
+          const t = state.timers.find((x) => x.id === el.dataset.test);
+          if (t) executeTimer(t, "Test Now");
+        }));
+        list.querySelectorAll("[data-edit]").forEach((el) => el.addEventListener("click", () => openTimerForm(el.dataset.edit)));
+        list.querySelectorAll("[data-del]").forEach((el) => el.addEventListener("click", () => { deleteConfirmId = el.dataset.del; renderTimers(); }));
+        list.querySelectorAll("[data-cancel-del]").forEach((el) => el.addEventListener("click", () => { deleteConfirmId = null; renderTimers(); }));
+        list.querySelectorAll("[data-confirm-del]").forEach((el) => el.addEventListener("click", () => {
+          state.timers = state.timers.filter((x) => x.id !== el.dataset.confirmDel);
+          deleteConfirmId = null; saveState(); renderTimers();
+        }));
+      }
+
+      function renderFormDays() {
+        const wrap = $("tDayPills");
+        wrap.innerHTML = "";
+        DAY_ORDER.forEach((d) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `chip-btn ${formDays.includes(d) ? "selected" : ""}`;
+          b.textContent = DAYS[d].slice(0, 2);
+          b.addEventListener("click", () => {
+            formDays = formDays.includes(d) ? formDays.filter((x) => x !== d) : [...formDays, d];
+            renderFormDays();
+          });
+          wrap.appendChild(b);
+        });
+      }
+
+      function updateFormActionFields() {
+        const a = $("tAction").value;
+        $("tColorWrap").classList.toggle("hidden", a !== "color");
+        $("tModeWrap").classList.toggle("hidden", a !== "mode");
+      }
+
+      function openTimerForm(id = null) {
+        editingTimerId = id;
+        const t = id ? state.timers.find((x) => x.id === id) : null;
+        $("timerFormTitle").textContent = t ? "Edit Timer" : "New Timer";
+        $("tLabel").value = t ? t.label : "";
+        $("tTime").value = t ? t.time : "08:00";
+        $("tAction").value = t ? t.action : "on";
+        $("tColor").value = t?.color || state.color;
+        $("tColorHex").value = (t?.color || state.color).toUpperCase();
+        $("tModeNum").value = t?.mode || 1;
+        $("tSendTwice").checked = !!t?.sendTwice;
+        formDays = t ? [...(t.days || [])] : [0, 1, 2, 3, 4, 5, 6];
+        renderFormDays();
+        updateFormActionFields();
+        $("timerForm").classList.add("open");
+        $("tLabel").focus();
+      }
+
+      function renderSettingsUI() {
+        $("cfgWriteMode").value = state.settings.writeMode;
+        $("cfgRgbOrder").value = state.settings.rgbOrder;
+        $("cfgDelayMs").value = state.settings.delayMs;
+        $("cfgSendTwiceGlobal").checked = !!state.settings.sendTwiceGlobal;
+        $("cfgAutoReconnect").checked = !!state.settings.autoReconnect;
+        $("cfgFilterSp107e").checked = !!state.settings.filterSp107e;
+        $("cfgPreset").value = state.settings.preset;
+        $("hexOn").value = state.commands.on;
+        $("hexOff").value = state.commands.off;
+        $("hexColor").value = state.commands.color;
+        $("hexBrightness").value = state.commands.brightness;
+        $("hexSpeed").value = state.commands.speed;
+        $("hexMode").value = state.commands.mode;
+        $("hexQuery").value = state.commands.query;
+        $("hexCheck").value = state.commands.check;
+      }
+
+      function saveSettingsFromUI() {
+        state.settings.writeMode = $("cfgWriteMode").value;
+        state.settings.rgbOrder = $("cfgRgbOrder").value;
+        state.settings.delayMs = Math.max(20, parseInt($("cfgDelayMs").value, 10) || 80);
+        state.settings.sendTwiceGlobal = $("cfgSendTwiceGlobal").checked;
+        state.settings.autoReconnect = $("cfgAutoReconnect").checked;
+        state.settings.filterSp107e = $("cfgFilterSp107e").checked;
+        state.settings.preset = $("cfgPreset").value;
+        state.commands = {
+          ...state.commands,
+          on: $("hexOn").value.trim(),
+          off: $("hexOff").value.trim(),
+          color: $("hexColor").value.trim(),
+          brightness: $("hexBrightness").value.trim(),
+          speed: $("hexSpeed").value.trim(),
+          mode: $("hexMode").value.trim(),
+          query: $("hexQuery").value.trim(),
+          check: $("hexCheck").value.trim()
+        };
+        saveState();
+        toast("Settings saved", "success");
+      }
+
+      /* =====================================================================
+         10. EVENT BINDING & BOOT
+         ===================================================================== */
+      function initBannerCheck() {
+        if (!navigator.bluetooth) {
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+          $("infoBanner").classList.add("warn");
+          $("infoBannerMsg").innerHTML = isIOS
+            ? "<strong>Web Bluetooth not available in this iOS browser.</strong> Open this page inside <strong>Bluefy</strong> on your iPhone 13, or use <strong>Chrome / Edge</strong> on your laptop."
+            : "<strong>Web Bluetooth not available.</strong> Open this page in <strong>Chrome or Edge</strong> over <code>https://</code> or <code>http://localhost:8000</code> (or test offline with <strong>Demo Mode</strong>).";
+        }
+      }
+
+      function initEvents() {
+        $("clockPill").addEventListener("click", () => { state.clock24h = !state.clock24h; saveState(); renderTimers(); tickScheduler(); });
+        $("connectBtn").addEventListener("click", () => (isConnected ? disconnectBLE() : connectBLE()));
+        $("cancelConnectBtn").addEventListener("click", cancelConnect);
+        $("demoModeBtn").addEventListener("click", () => {
+          state.demoMode = !state.demoMode;
+          saveState();
+          updateConnectionUI();
+          toast(`Demo Mode ${state.demoMode ? "enabled" : "disabled"}`, "info");
+        });
+
+        $("keepAwakeBtn").addEventListener("click", async () => {
+          if (wakeLock) {
+            await wakeLock.release(); wakeLock = null;
+            $("keepAwakeBtn").classList.remove("btn-active");
+            $("keepAwakeLabel").textContent = "Keep Awake";
+            return;
+          }
+          if (!("wakeLock" in navigator)) {
+            toast("Screen Wake Lock API unavailable in this browser.", "warn");
+            return;
+          }
+          try {
+            wakeLock = await navigator.wakeLock.request("screen");
+            $("keepAwakeBtn").classList.add("btn-active");
+            $("keepAwakeLabel").textContent = "Awake: ON";
+            wakeLock.addEventListener("release", () => {
+              wakeLock = null;
+              $("keepAwakeBtn").classList.remove("btn-active");
+              $("keepAwakeLabel").textContent = "Keep Awake";
+            });
+            toast("Screen Wake Lock active", "success");
+          } catch (e) {
+            toast(`Wake Lock blocked (check Low Power Mode): ${e.message}`, "warn");
+          }
+        });
+
+        $("downloadAppBtn").addEventListener("click", () => {
+          const blob = new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "index.html";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          toast("Downloaded index.html", "success");
+        });
+
+        // Live LED Controls
+        $("trackedBadge").addEventListener("click", () => { state.trackedPower = !state.trackedPower; saveState(); updateVisuals(); });
+        $("btnOn").addEventListener("click", () => cmdOn(false));
+        $("btnOff").addEventListener("click", () => cmdOff(false));
+        $("btnToggle").addEventListener("click", () => cmdToggle(false));
+        $("btnSync").addEventListener("click", cmdSync);
+
+        let colorDeb = null;
+        const scheduleColorSend = () => {
+          clearTimeout(colorDeb);
+          colorDeb = setTimeout(() => cmdColor(state.color), 100);
+        };
+
+        $("colorPicker").addEventListener("input", (e) => {
+          state.color = e.target.value.toUpperCase();
+          syncControlsFromState(); updateVisuals(); scheduleColorSend();
+        });
+        $("colorHexInput").addEventListener("input", (e) => {
+          if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+            state.color = e.target.value.toUpperCase();
+            syncControlsFromState(); updateVisuals();
+          }
+        });
+        ["sliderR", "sliderG", "sliderB"].forEach((id) => $(id).addEventListener("input", () => {
+          state.color = rgbToHex(+$("sliderR").value, +$("sliderG").value, +$("sliderB").value);
+          syncControlsFromState(); updateVisuals(); scheduleColorSend();
+        }));
+        $("applyColorBtn").addEventListener("click", () => cmdColor(state.color));
+
+        let brightDeb = null;
+        $("sliderBrightness").addEventListener("input", (e) => {
+          state.brightness = +e.target.value;
+          $("valBrightness").textContent = `${Math.round((state.brightness / 255) * 100)}% (${state.brightness})`;
+          updateVisuals();
+          clearTimeout(brightDeb);
+          brightDeb = setTimeout(() => cmdBrightness(state.brightness), 100);
+        });
+
+        let speedDeb = null;
+        $("sliderSpeed").addEventListener("input", (e) => {
+          state.speed = +e.target.value;
+          $("valSpeed").textContent = state.speed;
+          clearTimeout(speedDeb);
+          speedDeb = setTimeout(() => cmdSpeed(state.speed), 100);
+        });
+
+        $("modePrevBtn").addEventListener("click", () => cmdMode(Math.max(1, state.mode - 1)));
+        $("modeNextBtn").addEventListener("click", () => cmdMode(Math.min(180, state.mode + 1)));
+        $("applyModeBtn").addEventListener("click", () => cmdMode($("effectModeInput").value));
+        document.querySelectorAll("[data-quick-mode]").forEach((b) => b.addEventListener("click", () => {
+          if (b.dataset.quickMode === "rainbow") cmdRainbow();
+          else cmdMode(b.dataset.quickMode);
+        }));
+
+        // Timer Form
+        $("addTimerBtn").addEventListener("click", () => openTimerForm(null));
+        $("cancelTimerFormBtn").addEventListener("click", () => $("timerForm").classList.remove("open"));
+        $("cancelTimerFormBtn2").addEventListener("click", () => $("timerForm").classList.remove("open"));
+        $("tAction").addEventListener("change", updateFormActionFields);
+        $("tColor").addEventListener("input", (e) => { $("tColorHex").value = e.target.value.toUpperCase(); });
+        $("tColorHex").addEventListener("input", (e) => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) $("tColor").value = e.target.value; });
+        document.querySelectorAll("[data-day-preset]").forEach((b) => b.addEventListener("click", () => {
+          const p = b.dataset.dayPreset;
+          formDays = p === "daily" ? [0, 1, 2, 3, 4, 5, 6] : p === "weekdays" ? [1, 2, 3, 4, 5] : [0, 6];
+          renderFormDays();
+        }));
+        $("timerForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const payload = {
+            id: editingTimerId || `t-${Date.now()}`,
+            label: $("tLabel").value.trim() || "Untitled Timer",
+            time: $("tTime").value || "08:00",
+            action: $("tAction").value,
+            color: $("tColor").value.toUpperCase(),
+            mode: parseInt($("tModeNum").value, 10) || 1,
+            days: [...formDays].sort((a, b) => a - b),
+            sendTwice: $("tSendTwice").checked,
+            enabled: true,
+            lastFiredKey: ""
+          };
+          if (editingTimerId) {
+            const idx = state.timers.findIndex((x) => x.id === editingTimerId);
+            if (idx >= 0) state.timers[idx] = { ...state.timers[idx], ...payload, enabled: state.timers[idx].enabled };
+          } else {
+            state.timers.push(payload);
+          }
+          saveState();
+          renderTimers();
+          $("timerForm").classList.remove("open");
+          toast("Timer saved", "success");
+        });
+
+        // Alerts, Export, Import
+        $("alertsBtn").addEventListener("click", async () => {
+          if (!state.alertsOn) {
+            if ("Notification" in window && Notification.permission === "default") {
+              try { await Notification.requestPermission(); } catch {}
+            }
+            state.alertsOn = true;
+            playChime();
+          } else {
+            state.alertsOn = false;
+          }
+          saveState();
+          syncControlsFromState();
+        });
+        $("exportJsonBtn").addEventListener("click", () => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(state.timers, null, 2)], { type: "application/json" }));
+          const a = document.createElement("a"); a.href = url; a.download = "sp107e-timers.json"; a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        $("importJsonBtn").addEventListener("click", () => $("importJsonInput").click());
+        $("importJsonInput").addEventListener("change", async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            const arr = JSON.parse(await f.text());
+            if (!Array.isArray(arr)) throw new Error("Expected JSON array");
+            state.timers = arr; saveState(); renderTimers();
+            toast(`Imported ${arr.length} timers`, "success");
+          } catch (err) {
+            toast(`Import failed: ${err.message}`, "error");
+          }
+          e.target.value = "";
+        });
+
+        // Sleep Timer
+        document.querySelectorAll("#sleepChips .chip-btn").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll("#sleepChips .chip-btn").forEach((x) => x.classList.remove("selected"));
+          b.classList.add("selected");
+          $("sleepCustomMins").value = b.dataset.mins;
+        }));
+        $("sleepStartBtn").addEventListener("click", () => {
+          const mins = Math.max(1, Math.min(1440, parseInt($("sleepCustomMins").value, 10) || 30));
+          sleepTotalMs = mins * 60000;
+          sleepEndAt = Date.now() + sleepTotalMs;
+          $("sleepBadge").textContent = "Running";
+          $("sleepBadge").className = "badge badge-amber";
+          $("sleepStartBtn").classList.add("hidden");
+          $("sleepCancelBtn").classList.remove("hidden");
+        });
+        $("sleepCancelBtn").addEventListener("click", () => {
+          sleepEndAt = null;
+          $("sleepCountdown").textContent = "00:00";
+          $("sleepProgress").style.width = "0%";
+          $("sleepBadge").textContent = "Idle";
+          $("sleepBadge").className = "badge badge-slate";
+          $("sleepStartBtn").classList.remove("hidden");
+          $("sleepCancelBtn").classList.add("hidden");
+        });
+
+        // Advanced Settings & Debug Console
+        $("cfgPreset").addEventListener("change", (e) => {
+          const p = PRESETS[e.target.value];
+          if (p) { state.settings.preset = e.target.value; state.commands = { ...p }; renderSettingsUI(); saveState(); }
+        });
+        $("saveSettingsBtn").addEventListener("click", saveSettingsFromUI);
+        $("resetPresetBtn").addEventListener("click", () => {
+          state.commands = { ...(PRESETS[state.settings.preset] || PRESETS.sp107e) };
+          renderSettingsUI(); saveState();
+          toast("Preset hex commands reset", "info");
+        });
+        $("reconnectBtn").addEventListener("click", () => (bleDevice ? runLockedConnect() : connectBLE()));
+        $("fallbackScanBtn").addEventListener("click", runFullFallbackScan);
+
+        document.querySelectorAll("[data-raw]").forEach((b) => b.addEventListener("click", () => {
+          enqueueWrite(parseHex(b.dataset.raw), "Quick Tester");
+        }));
+        $("sendRawHexBtn").addEventListener("click", () => enqueueWrite(parseHex($("rawHexInput").value), "Raw Hex"));
+        $("clearLogBtn").addEventListener("click", () => { consoleBuffer.length = 0; $("hexConsole").innerHTML = ""; });
+        $("copyLogBtn").addEventListener("click", () => {
+          const ta = document.createElement("textarea");
+          ta.value = consoleBuffer.join("\n");
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+          toast("Log copied to clipboard", "success");
+        });
+      }
+
+      function boot() {
+        initBannerCheck();
+        renderSwatches();
+        renderSettingsUI();
+        syncControlsFromState();
+        updateConnectionUI();
+        renderTimers();
+        initEvents();
+        tickScheduler();
+        setInterval(tickScheduler, 500);
+        logConsole("READY", "Hardware-locked to FFB0 (advertised) | FFE0 (primary) | FFE1 (Write With Response + Notify).", "hex-info");
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
